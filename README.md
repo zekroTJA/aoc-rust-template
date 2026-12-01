@@ -4,9 +4,29 @@ You can use this template repository to set up a workspace to solve Advent of Co
 
 ## Usage
 
-All tooling is implemented in Rust in the `xtask` crate and is available via the cargo alias `x` (see `.cargo/config.toml`). No additional tools need to be installed.
+All tooling is implemented in Rust in the `x` crate and is available via the cargo alias `x`. No additional tools need to be installed.
 
 Use `cargo x --help` to see which commands are available.
+
+```
+Advent of Code workspace tooling
+
+Usage: x [COMMAND]
+
+Commands:
+  init            Initialize your workspace (creates the .env file)
+  new             Create a new day project and download its input
+  commit          Check and commit (and push) the latest day solution
+  test            Run all unit tests
+  run             Run a solution with user input (also runs test input if present) [alias: r]
+  runtest         Run a solution with test input only [alias: rt]
+  releaserun      Run a solution in release mode [alias: rr]
+  releaseruntest  Run a solution in release mode with test input only [alias: rrt]
+  help            Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+```
 
 ### Setup
 
