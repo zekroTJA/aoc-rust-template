@@ -1,4 +1,5 @@
-use crate::{vector::Vector, Direction};
+use crate::vector::Vector;
+use crate::Direction;
 use core::fmt;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Sub, SubAssign};
 
