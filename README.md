@@ -28,5 +28,3 @@ When you have developed your solution, you can run the current day with `cargo x
 The year used to download inputs defaults to the current year. You can override it with `cargo x new --year 2024` or by setting `AOC_YEAR` in your `.env` file. A specific day can be created with `cargo x new --day 5`.
 
 After that, you can use `cargo x commit` to automatically commit and push your solution. This also checks that all tests pass and that the code compiles and runs before committing.
-
-Also, it checks that the `challenge.txt` is not empty. It should contain the text of the entire challenge from the Advent of Code website. This is currently not automated, so you need to copy it manually before committing. Use `cargo x commit --no-push` to skip pushing.

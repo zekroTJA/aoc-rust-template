@@ -180,7 +180,6 @@ fn cmd_new_day(day: Option<u32>, year: Option<i32>) -> Result<()> {
     println!("Downloaded input for {year} day {day}.");
 
     fs::write(dir.join("src/main.rs"), MAIN_TEMPLATE)?;
-    fs::write(dir.join("challenge.txt"), "")?;
     fs::write(dir.join("test_input.txt"), "")?;
 
     println!("Created {name}.");
@@ -209,11 +208,6 @@ fn cmd_commit(no_push: bool) -> Result<()> {
         }
         bail!("main.rs still contains TODOs!");
     }
-
-    let challenge = fs::metadata(dir.join("challenge.txt"))
-        .map(|m| m.len())
-        .unwrap_or(0);
-    ensure!(challenge > 0, "challenge.txt is empty!");
 
     cargo(["build", "--release", "-p", &name]).context("Build fails!")?;
     cmd(binary_path(&name, true), Vec::<String>::new()).context("Run fails!")?;
