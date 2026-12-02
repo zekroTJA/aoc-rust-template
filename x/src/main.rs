@@ -35,6 +35,7 @@ enum Cmd {
     Init,
 
     /// Create a new day project and download its input.
+    #[command(visible_alias = "n")]
     New {
         /// Day to create. Defaults to the day after the latest existing one.
         #[arg(short, long)]
@@ -45,14 +46,22 @@ enum Cmd {
     },
 
     /// Check and commit (and push) the latest day solution.
+    #[command(visible_alias = "c")]
     Commit {
         /// Do not push after committing.
         #[arg(long)]
         no_push: bool,
     },
 
-    /// Run all unit tests.
+    /// Run unit tests.
+    #[command(visible_alias = "t")]
     Test {
+        /// Run all projects tests.
+        #[arg(short, long, conflicts_with = "day")]
+        all: bool,
+        /// Day to run tests. Defaults to the latest created day.
+        #[arg(short, long, conflicts_with = "all")]
+        day: Option<u32>,
         /// Additional arguments passed to `cargo test`.
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
@@ -61,30 +70,12 @@ enum Cmd {
     /// Run a solution with user input (also runs test input if present).
     #[command(visible_alias = "r")]
     Run(RunArgs),
-
-    /// Run a solution with test input only.
-    #[command(visible_alias = "rt")]
-    Runtest(DayArg),
-
-    /// Run a solution in release mode.
-    #[command(visible_alias = "rr")]
-    Releaserun(DayArg),
-
-    /// Run a solution in release mode with test input only.
-    #[command(visible_alias = "rrt")]
-    Releaseruntest(DayArg),
-}
-
-#[derive(Args, Default)]
-struct DayArg {
-    /// Day to run. Defaults to the latest day.
-    day: Option<u32>,
 }
 
 #[derive(Args, Default)]
 struct RunArgs {
-    #[command(flatten)]
-    day: DayArg,
+    /// Day to run. Defaults to the latest day.
+    day: Option<u32>,
     /// Only run with the test input.
     #[arg(short, long)]
     test: bool,
@@ -115,23 +106,8 @@ fn run() -> Result<()> {
         Cmd::Init => cmd_init(),
         Cmd::New { day, year } => cmd_new_day(day, year),
         Cmd::Commit { no_push } => cmd_commit(no_push),
-        Cmd::Test { args } => cmd_test(args),
+        Cmd::Test { all, day, args } => cmd_test(all, day, args),
         Cmd::Run(args) => cmd_run_day(args),
-        Cmd::Runtest(day) => cmd_run_day(RunArgs {
-            day,
-            test: true,
-            release: false,
-        }),
-        Cmd::Releaserun(day) => cmd_run_day(RunArgs {
-            day,
-            test: false,
-            release: true,
-        }),
-        Cmd::Releaseruntest(day) => cmd_run_day(RunArgs {
-            day,
-            test: true,
-            release: true,
-        }),
     }
 }
 
@@ -226,13 +202,24 @@ fn cmd_commit(no_push: bool) -> Result<()> {
     Ok(())
 }
 
-fn cmd_test(args: Vec<String>) -> Result<()> {
+fn cmd_test(all: bool, day: Option<u32>, mut args: Vec<String>) -> Result<()> {
+    if !all {
+        let day = match day {
+            Some(d) => d,
+            None => {
+                latest_day()?.context("no day project found - create one with `cargo x new`")?
+            }
+        };
+        let name = day_name(day);
+        ensure!(Path::new(&name).is_dir(), "{name} does not exist");
+        args.insert(0, format!("--package={}", name));
+    }
     cargo(["test"].into_iter().map(String::from).chain(args))?;
     Ok(())
 }
 
 fn cmd_run_day(args: RunArgs) -> Result<()> {
-    let day = match args.day.day {
+    let day = match args.day {
         Some(d) => d,
         None => latest_day()?.context("no day project found - create one with `cargo x new`")?,
     };
@@ -287,7 +274,7 @@ fn cmd_run_day(args: RunArgs) -> Result<()> {
 fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("xtask has a parent directory")
+        .expect("x has a parent directory")
         .to_path_buf()
 }
 
@@ -358,7 +345,7 @@ fn fetch_input(year: i32, day: u32, token: &str) -> Result<String> {
     let url = format!("https://adventofcode.com/{year}/day/{day}/input");
     let body = ureq::get(&url)
         .header("Cookie", &format!("session={token}"))
-        .header("User-Agent", "aoc-rust-template xtask")
+        .header("User-Agent", "aoc-rust-template x")
         .call()
         .with_context(|| format!("GET {url}"))?
         .body_mut()
@@ -366,8 +353,6 @@ fn fetch_input(year: i32, day: u32, token: &str) -> Result<String> {
     Ok(body)
 }
 
-/// Loads `.env` into the process environment. Variables which are already set
-/// in the environment take precedence over the ones in the file.
 fn load_env() -> Result<()> {
     match dotenv::dotenv() {
         Ok(_) => Ok(()),
