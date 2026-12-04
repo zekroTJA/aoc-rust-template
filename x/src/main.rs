@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail, ensure};
-use chrono::Datelike;
+use chrono::{Datelike, Local, TimeDelta};
 use clap::{Args, Parser, Subcommand};
 use std::fs;
 use std::io::Write;
@@ -244,7 +244,8 @@ fn cmd_run_day(args: RunArgs) -> Result<()> {
                 .fg(GREY)
                 .whenever(Condition::STDOUT_IS_TTY)
         );
-        cmd(&bin, ["--test"])?;
+        let took = cmd(&bin, ["--test"])?;
+        println!("\n{}", format!("Took {:?}", took.to_std()?).dim());
     }
 
     if !args.test {
@@ -266,7 +267,8 @@ fn cmd_run_day(args: RunArgs) -> Result<()> {
             print!("{}", style.suffix());
             std::io::stdout().flush()?;
         }
-        res?;
+        let took = res?;
+        println!("\n{}", format!("Took {:?}", took.to_std()?).dim());
     }
     Ok(())
 }
@@ -371,7 +373,7 @@ fn env_var(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|v| !v.is_empty())
 }
 
-fn cargo<I, S>(args: I) -> Result<()>
+fn cargo<I, S>(args: I) -> Result<TimeDelta>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<std::ffi::OsStr>,
@@ -380,21 +382,27 @@ where
     cmd(cargo, args)
 }
 
-fn cmd<P, I, S>(program: P, args: I) -> Result<()>
+fn cmd<P, I, S>(program: P, args: I) -> Result<TimeDelta>
 where
     P: AsRef<std::ffi::OsStr>,
     I: IntoIterator<Item = S>,
     S: AsRef<std::ffi::OsStr>,
 {
     let program = program.as_ref();
-    let status = Command::new(program)
-        .args(args)
-        .status()
-        .with_context(|| format!("failed to execute {}", program.to_string_lossy()))?;
+
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+
+    let now = Local::now();
+    let status = cmd.status();
+    let took = Local::now() - now;
+
+    let status =
+        status.with_context(|| format!("failed to execute {}", program.to_string_lossy()))?;
     ensure!(
         status.success(),
         "{} exited with {status}",
         program.to_string_lossy()
     );
-    Ok(())
+    Ok(took)
 }
