@@ -1,7 +1,8 @@
-use crate::vector::Vector;
 use crate::Direction;
+use crate::vector::Vector;
 use core::fmt;
-use std::ops::{Add, AddAssign, Mul, MulAssign, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Div, Mul, MulAssign, Sub, SubAssign};
+use std::str::FromStr;
 
 #[derive(Clone, Copy, Hash, Eq, PartialEq, Default, Debug, PartialOrd, Ord)]
 pub struct Pos {
@@ -69,6 +70,17 @@ impl Sub for Pos {
     }
 }
 
+impl Div<isize> for Pos {
+    type Output = Self;
+
+    fn div(self, rhs: isize) -> Self::Output {
+        Self {
+            x: self.x / rhs,
+            y: self.y / rhs,
+        }
+    }
+}
+
 impl AddAssign for Pos {
     fn add_assign(&mut self, rhs: Self) {
         self.x += rhs.x;
@@ -107,6 +119,25 @@ where
             x: x.into(),
             y: y.into(),
         }
+    }
+}
+
+impl FromStr for Pos {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let (x_str, y_str) = s
+            .split_once([',', ' ', ';', ':'])
+            .ok_or_else(|| "invalid format: missing delimiter".to_string())?;
+
+        let x = x_str
+            .parse()
+            .map_err(|err| format!("failed parsing x: {err}"))?;
+        let y = y_str
+            .parse()
+            .map_err(|err| format!("failed parsing y: {err}"))?;
+
+        Ok(Self { x, y })
     }
 }
 

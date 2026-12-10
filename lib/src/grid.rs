@@ -33,6 +33,18 @@ where
         }
         return None;
     }
+
+    pub fn find_all(&self, v: &T) -> Vec<(isize, isize)> {
+        let mut res = vec![];
+        for y in 0..self.height() {
+            for x in 0..self.width() {
+                if &self.rows[y as usize][x as usize] == v {
+                    res.push((x, y));
+                }
+            }
+        }
+        res
+    }
 }
 
 impl<T> Grid<T>

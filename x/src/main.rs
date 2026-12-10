@@ -51,6 +51,9 @@ enum Cmd {
         /// Do not push after committing.
         #[arg(long)]
         no_push: bool,
+        /// Do not run the solution before committing.
+        #[arg(long)]
+        no_run: bool,
     },
 
     /// Run unit tests.
@@ -67,7 +70,8 @@ enum Cmd {
         args: Vec<String>,
     },
 
-    /// Run a solution with user input (also runs test input if present).
+    /// Run a solution with user input (also runs test input if present, unless
+    /// --input).
     #[command(visible_alias = "r")]
     Run(RunArgs),
 }
@@ -77,8 +81,11 @@ struct RunArgs {
     /// Day to run. Defaults to the latest day.
     day: Option<u32>,
     /// Only run with the test input.
-    #[arg(short, long)]
+    #[arg(short, long, conflicts_with = "input")]
     test: bool,
+    /// Only run with the real input (skip the test input).
+    #[arg(short, long, conflicts_with = "test")]
+    input: bool,
     /// Build and run in release mode.
     #[arg(short, long)]
     release: bool,
@@ -105,7 +112,7 @@ fn run() -> Result<()> {
     match cli.command.unwrap_or(Cmd::Run(RunArgs::default())) {
         Cmd::Init => cmd_init(),
         Cmd::New { day, year } => cmd_new_day(day, year),
-        Cmd::Commit { no_push } => cmd_commit(no_push),
+        Cmd::Commit { no_push, no_run } => cmd_commit(no_push, no_run),
         Cmd::Test { all, day, args } => cmd_test(all, day, args),
         Cmd::Run(args) => cmd_run_day(args),
     }
@@ -162,7 +169,7 @@ fn cmd_new_day(day: Option<u32>, year: Option<i32>) -> Result<()> {
     Ok(())
 }
 
-fn cmd_commit(no_push: bool) -> Result<()> {
+fn cmd_commit(no_push: bool, no_run: bool) -> Result<()> {
     let day = latest_day()?.context("no day project found")?;
     let name = day_name(day);
     let dir = PathBuf::from(&name);
@@ -186,8 +193,10 @@ fn cmd_commit(no_push: bool) -> Result<()> {
     }
 
     cargo(["build", "--release", "-p", &name]).context("Build fails!")?;
-    cmd(binary_path(&name, true), Vec::<String>::new()).context("Run fails!")?;
     cargo(["test", "-p", &name]).context("Unit Tests fail!")?;
+    if !no_run {
+        cmd(binary_path(&name, true), Vec::<String>::new()).context("Run fails!")?;
+    }
 
     let test_input = dir.join("test_input.txt");
     if test_input.exists() {
@@ -237,7 +246,7 @@ fn cmd_run_day(args: RunArgs) -> Result<()> {
     let has_test_input =
         fs::metadata(Path::new(&name).join("test_input.txt")).is_ok_and(|m| m.len() > 0);
 
-    if args.test || has_test_input {
+    if args.test || (has_test_input && !args.input) {
         println!(
             "\n{}",
             "----- Test Input -----"
